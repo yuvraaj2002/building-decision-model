@@ -22,10 +22,14 @@ class BiEncoderHeads(nn.Module):
         super().__init__()
         self.config = config or HeadConfig()
         self.state_head = ProjectionHead(
-            in_dim=self.config.in_dim, out_dim=self.config.out_dim
+            in_dim=self.config.in_dim,
+            out_dim=self.config.out_dim,
+            dropout=self.config.dropout,
         )
         self.action_head = ProjectionHead(
-            in_dim=self.config.in_dim, out_dim=self.config.out_dim
+            in_dim=self.config.in_dim,
+            out_dim=self.config.out_dim,
+            dropout=self.config.dropout,
         )
         # Store log-scale so scale = exp(logit_scale) stays positive (CLIP-style).
         self.logit_scale = nn.Parameter(

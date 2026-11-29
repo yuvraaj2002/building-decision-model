@@ -14,7 +14,7 @@ import torch.nn.functional as F
 class ProjectionHead(nn.Module):
     """Shallow MLP projector (one tower of the bi-encoder)."""
 
-    def __init__(self, in_dim: int, out_dim: int) -> None:
+    def __init__(self, in_dim: int, out_dim: int, dropout: float = 0.0) -> None:
         # Setting up the params in the parent class
         super().__init__()
         if in_dim < 1 or out_dim < 1:
@@ -25,6 +25,7 @@ class ProjectionHead(nn.Module):
             nn.Linear(in_dim, out_dim),
             nn.LayerNorm(out_dim),
             nn.GELU(),
+            nn.Dropout(dropout),
             nn.Linear(out_dim, out_dim),
         )
 
