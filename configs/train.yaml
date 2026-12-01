@@ -1,0 +1,17 @@
+cache_dir: cache
+eval_cache: cache/eval_bev.pt
+out_dir: results/heads_yaml_run
+
+batch_size: 64
+epochs: 20
+lr: 0.0003
+weight_decay: 0.01
+dropout: 0.2
+val_fraction: 0.1
+seed: 42
+
+in_dim: 1024
+out_dim: 512
+init_scale: 10.0
+
+device: mps
