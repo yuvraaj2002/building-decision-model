@@ -6,8 +6,7 @@ setup: labeled prompts, mean pooling, fp16, max_length 256.
 Writes under cache/:
   states.pt       — [N, H] query vectors (Situation + Question)
   options.pt      — [U, H] unique option vectors (Option: …)
-  positive_idx.pt — [N] long; options[positive_idx[i]] is the correct choice
-  rows.jsonl      — row metadata (qtype, choices, correct_idx, option ids)
+  rows.jsonl      — row metadata (choice_option_ids, positive_option_id, …)
   meta.json       — config, timing, disk size, shapes
 
 Eval rows in data/eval_bev.jsonl are never included.
@@ -122,7 +121,6 @@ def build_cache(
     # Unique option strings (labeled), shared across rows.
     option_to_id: dict[str, int] = {}
     unique_options: list[str] = []
-    positive_idx: list[int] = []
     rows_out: list[dict] = []
 
     for i, ex in enumerate(examples):
@@ -134,7 +132,6 @@ def build_cache(
                 unique_options.append(labeled)
             choice_ids.append(option_to_id[labeled])
         pos = choice_ids[ex["correct_idx"]]
-        positive_idx.append(pos)
         rows_out.append(
             {
                 "row_id": i,
@@ -173,23 +170,23 @@ def build_cache(
     embedder.sync()
     encode_s = time.monotonic() - t0
 
-    pos_tensor = torch.tensor(positive_idx, dtype=torch.long)
-
     states_path = out_dir / "states.pt"
     options_path = out_dir / "options.pt"
-    pos_path = out_dir / "positive_idx.pt"
     rows_path = out_dir / "rows.jsonl"
     meta_path = out_dir / "meta.json"
     options_txt_path = out_dir / "option_texts.json"
 
     torch.save(states, states_path)
     torch.save(options, options_path)
-    torch.save(pos_tensor, pos_path)
     save_jsonl(rows_path, rows_out)
     options_txt_path.write_text(
         json.dumps(unique_options, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    # Drop legacy duplicate if present from older cache runs.
+    legacy_pos = out_dir / "positive_idx.pt"
+    if legacy_pos.exists():
+        legacy_pos.unlink()
 
     disk_bytes = dir_size_bytes(out_dir)
     meta = {
@@ -210,7 +207,6 @@ def build_cache(
         "files": {
             "states": states_path.name,
             "options": options_path.name,
-            "positive_idx": pos_path.name,
             "rows": rows_path.name,
             "option_texts": options_txt_path.name,
         },

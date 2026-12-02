@@ -33,15 +33,15 @@ class CachedEmbeddingStore:
         self.options: torch.Tensor = torch.load(
             cache_path / "options.pt", map_location="cpu", weights_only=True
         )
-        self.positive_idx: torch.Tensor = torch.load(
-            cache_path / "positive_idx.pt", map_location="cpu", weights_only=True
-        ).long()
 
         self.choice_option_ids: list[list[int]] = []
+        positive_ids: list[int] = []
         with (cache_path / "rows.jsonl").open("r", encoding="utf-8") as f:
             for line in f:
                 row = json.loads(line)
                 self.choice_option_ids.append(row["choice_option_ids"])
+                positive_ids.append(int(row["positive_option_id"]))
+        self.positive_idx = torch.tensor(positive_ids, dtype=torch.long)
 
         if len(self.choice_option_ids) != self.states.shape[0]:
             raise ValueError(
