@@ -1,18 +1,18 @@
 cache_dir: cache
-eval_cache: cache/eval_bev.pt
-out_dir: results/heads_yaml_run
+eval_cache: cache/eval.pt
+out_dir: results/support_intent
 
-batch_size: 64
+batch_size: 128
 epochs: 20
-lr: 0.0003
-weight_decay: 0.01
-dropout: 0.2
+lr: 0.00023836209024400071
+weight_decay: 0.00264278068906679
+dropout: 0.22203452504199778
 val_fraction: 0.1
 seed: 42
 
 in_dim: 1024
 out_dim: 512
-init_scale: 10.0
+init_scale: 12.246267889576483
 
 device: mps
 
@@ -20,6 +20,5 @@ device: mps
 trackio:
   enabled: true
   project: decision-model
-  # null → derived from out_dir basename (e.g. heads_yaml_run)
   name: null
-  group: soft-negatives
+  group: support-intent-routing

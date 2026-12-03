@@ -14,7 +14,13 @@ scripts/
 ### Prep
 | Script | Purpose |
 | --- | --- |
-| `run/cache.py` | Build frozen embedding cache (`cache/`) |
+| `run/cache.py` | Build frozen embedding cache (`cache/`), default domain = Support and intent routing |
+
+```bash
+# all Support and intent routing train examples + domain eval.pt (~15k choice rows)
+uv run python scripts/run/cache.py
+uv run python scripts/run/cache.py --limit 20   # smoke
+```
 
 ### `run/training/`
 | Script | Purpose |

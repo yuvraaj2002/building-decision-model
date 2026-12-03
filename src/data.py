@@ -22,6 +22,10 @@ EVAL_PATH = DATA_DIR / "eval_bev.jsonl"
 EVAL_SIZE = 200
 SEED = 42
 
+# Primary focused training domain (bev-decision).
+DOMAIN_SUPPORT_INTENT = "Support and intent routing"
+EVAL_SUPPORT_INTENT_PATH = DATA_DIR / "eval_support_intent.jsonl"
+
 # noul is yes/no; True → yes, False → no
 NOUL_CHOICES = ["yes", "no"]
 
@@ -76,15 +80,26 @@ def row_to_examples(row: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def iter_bev_examples(split: str = "train") -> Iterator[dict[str, Any]]:
+def iter_bev_examples(
+    split: str = "train",
+    *,
+    domain: str | None = None,
+) -> Iterator[dict[str, Any]]:
     ds = load_dataset("avbiswas/bev-decision", split=split)
     for row in ds:
+        if domain is not None and row.get("domain") != domain:
+            continue
         yield from row_to_examples(row)
 
 
-def load_bev_examples(split: str = "train", limit: int | None = None) -> list[dict[str, Any]]:
+def load_bev_examples(
+    split: str = "train",
+    limit: int | None = None,
+    *,
+    domain: str | None = None,
+) -> list[dict[str, Any]]:
     examples: list[dict[str, Any]] = []
-    for ex in iter_bev_examples(split=split):
+    for ex in iter_bev_examples(split=split, domain=domain):
         examples.append(ex)
         if limit is not None and len(examples) >= limit:
             break

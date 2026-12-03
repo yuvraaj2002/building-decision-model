@@ -1,7 +1,8 @@
-"""Evaluate trained BiEncoderHeads checkpoint on cached eval_bev.pt.
+"""Evaluate trained BiEncoderHeads checkpoint on cached domain exam (eval.pt).
 
 Run:
     uv run python scripts/run/validation/eval_heads.py
+    uv run python scripts/run/validation/eval_heads.py --ckpt results/support_intent/best.pt
 """
 
 from __future__ import annotations
@@ -51,9 +52,13 @@ def score_eval_split(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate BiEncoderHeads on cache/eval_bev.pt.")
-    parser.add_argument("--eval-cache", type=str, default="cache/eval_bev.pt")
-    parser.add_argument("--ckpt", type=str, default="results/heads_run2/best.pt")
+    parser = argparse.ArgumentParser(description="Evaluate BiEncoderHeads on cache/eval.pt.")
+    parser.add_argument("--eval-cache", type=str, default="cache/eval.pt")
+    parser.add_argument(
+        "--ckpt",
+        type=str,
+        default="results/support_intent/best.pt",
+    )
     args = parser.parse_args()
 
     eval_data = torch.load(args.eval_cache, map_location="cpu", weights_only=False)
