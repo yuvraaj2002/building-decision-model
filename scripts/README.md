@@ -22,10 +22,12 @@ scripts/
 | `training/train_soft_negatives.py` | Train bi-encoder heads (CLI args) |
 | `training/train_hard_negatives.py` | Mine hard negatives + retrain (Milestone 3) |
 
-Preferred config-driven trainer:
+Preferred config-driven trainer (logs to [Trackio](https://github.com/gradio-app/trackio)):
 
 ```bash
 uv run python src/train.py --config configs/train.yaml
+uv run python src/train.py --config configs/train.yaml --run-name bs64_lr3e4
+uv run trackio show --project decision-model
 ```
 
 ### `run/validation/`

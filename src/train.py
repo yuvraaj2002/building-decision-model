@@ -3,15 +3,20 @@
 Run:
     uv run python src/train.py
     uv run python src/train.py --config configs/train.yaml
+
+Dashboard (after / during runs):
+    uv run trackio show --project decision-model
 """
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 import torch
 import torch.nn.functional as F
+import trackio
 import yaml
 
 from bi_encoder import BiEncoderHeads
@@ -20,6 +25,12 @@ from config import HeadConfig
 from loss import MaskedOptionLoss
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _flatten_hparams(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Config logged to Trackio (exclude nested tracker settings / paths noise optional)."""
+    skip = {"trackio"}
+    return {k: v for k, v in cfg.items() if k not in skip}
 
 
 class Trainer:
@@ -52,11 +63,24 @@ class Trainer:
         self.optimizer = torch.optim.AdamW(
             self.model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"]
         )
+        self._tracking = bool(cfg.get("trackio", {}).get("enabled", False))
 
     @classmethod
     def from_yaml(cls, config_path: Path) -> Trainer:
         cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         return cls(cfg, config_name=config_path.name)
+
+    def _start_tracking(self) -> None:
+        if not self._tracking:
+            return
+        tcfg = self.cfg.get("trackio", {})
+        run_name = tcfg.get("name") or Path(self.cfg["out_dir"]).name
+        trackio.init(
+            project=tcfg.get("project", "decision-model"),
+            name=run_name,
+            group=tcfg.get("group"),
+            config=_flatten_hparams(self.cfg),
+        )
 
     @staticmethod
     def count_correct(
@@ -110,47 +134,94 @@ class Trainer:
         return total_loss / total_rows, total_correct / total_rows
 
     def fit(self) -> float:
-        frozen_loss, frozen_acc = self.run_epoch(
-            self.val_loader, frozen_scale=self.head_cfg.init_scale
-        )
-        print(
-            f"Device={self.device} | Config={self.config_name} | "
-            f"Frozen val: loss={frozen_loss:.4f} acc={frozen_acc:.3f}"
-        )
-
-        best_val_acc = -1.0
-        epochs = self.cfg["epochs"]
-        for epoch in range(1, epochs + 1):
-            tr_loss, tr_acc = self.run_epoch(self.train_loader, training=True)
-            va_loss, va_acc = self.run_epoch(self.val_loader, training=False)
-            print(
-                f"Epoch {epoch:02d}/{epochs:02d} | "
-                f"train_loss={tr_loss:.4f} train_acc={tr_acc:.3f} | "
-                f"val_loss={va_loss:.4f} val_acc={va_acc:.3f} | "
-                f"scale={self.model.scale.item():.2f}"
+        self._start_tracking()
+        try:
+            frozen_loss, frozen_acc = self.run_epoch(
+                self.val_loader, frozen_scale=self.head_cfg.init_scale
             )
-            if va_acc > best_val_acc:
-                best_val_acc = va_acc
-                torch.save(
+            print(
+                f"Device={self.device} | Config={self.config_name} | "
+                f"Frozen val: loss={frozen_loss:.4f} acc={frozen_acc:.3f}"
+            )
+            if self._tracking:
+                trackio.log(
                     {
-                        "epoch": epoch,
-                        "model_state_dict": self.model.state_dict(),
-                        "val_loss": va_loss,
-                        "val_acc": va_acc,
-                        "head_config": self.head_cfg,
-                    },
-                    self.out_dir / "best.pt",
+                        "epoch": 0,
+                        "frozen_val_loss": frozen_loss,
+                        "frozen_val_acc": frozen_acc,
+                    }
                 )
 
-        print(f"Done. Best val_acc={best_val_acc:.3f}. Saved to {self.out_dir}/")
-        return best_val_acc
+            best_val_acc = -1.0
+            best_val_loss = float("inf")
+            best_epoch = 0
+            epochs = self.cfg["epochs"]
+            for epoch in range(1, epochs + 1):
+                tr_loss, tr_acc = self.run_epoch(self.train_loader, training=True)
+                va_loss, va_acc = self.run_epoch(self.val_loader, training=False)
+                scale = float(self.model.scale.item())
+                print(
+                    f"Epoch {epoch:02d}/{epochs:02d} | "
+                    f"train_loss={tr_loss:.4f} train_acc={tr_acc:.3f} | "
+                    f"val_loss={va_loss:.4f} val_acc={va_acc:.3f} | "
+                    f"scale={scale:.2f}"
+                )
+                if self._tracking:
+                    trackio.log(
+                        {
+                            "epoch": epoch,
+                            "train_loss": tr_loss,
+                            "train_acc": tr_acc,
+                            "val_loss": va_loss,
+                            "val_acc": va_acc,
+                            "scale": scale,
+                        }
+                    )
+                if va_acc > best_val_acc:
+                    best_val_acc = va_acc
+                    best_val_loss = va_loss
+                    best_epoch = epoch
+                    torch.save(
+                        {
+                            "epoch": epoch,
+                            "model_state_dict": self.model.state_dict(),
+                            "val_loss": va_loss,
+                            "val_acc": va_acc,
+                            "head_config": self.head_cfg,
+                        },
+                        self.out_dir / "best.pt",
+                    )
+
+            print(f"Done. Best val_acc={best_val_acc:.3f}. Saved to {self.out_dir}/")
+            if self._tracking:
+                trackio.log(
+                    {
+                        "best_epoch": best_epoch,
+                        "best_val_acc": best_val_acc,
+                        "best_val_loss": best_val_loss,
+                    }
+                )
+            return best_val_acc
+        finally:
+            if self._tracking:
+                trackio.finish()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train BiEncoderHeads from YAML config.")
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "train.yaml")
+    parser.add_argument(
+        "--run-name",
+        type=str,
+        default=None,
+        help="Override trackio.run name (useful for hyperparam sweeps)",
+    )
     args = parser.parse_args()
-    Trainer.from_yaml(args.config).fit()
+    cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    if args.run_name:
+        cfg.setdefault("trackio", {})["name"] = args.run_name
+        cfg.setdefault("trackio", {})["enabled"] = True
+    Trainer(cfg, config_name=args.config.name).fit()
 
 
 if __name__ == "__main__":

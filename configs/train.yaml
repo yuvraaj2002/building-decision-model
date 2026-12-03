@@ -15,3 +15,11 @@ out_dim: 512
 init_scale: 10.0
 
 device: mps
+
+# Hugging Face Trackio (local-first experiment tracking)
+trackio:
+  enabled: true
+  project: decision-model
+  # null → derived from out_dir basename (e.g. heads_yaml_run)
+  name: null
+  group: soft-negatives
