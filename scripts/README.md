@@ -20,6 +20,7 @@ scripts/
 | Script | Purpose |
 | --- | --- |
 | `training/train_soft_negatives.py` | Train bi-encoder heads (CLI args) |
+| `training/sweep_soft_negatives.py` | Optuna HPO over soft-negative heads (+ Trackio) |
 | `training/train_hard_negatives.py` | Mine hard negatives + retrain (Milestone 3) |
 
 Preferred config-driven trainer (logs to [Trackio](https://github.com/gradio-app/trackio)):
@@ -28,6 +29,15 @@ Preferred config-driven trainer (logs to [Trackio](https://github.com/gradio-app
 uv run python src/train.py --config configs/train.yaml
 uv run python src/train.py --config configs/train.yaml --run-name bs64_lr3e4
 uv run trackio show --project decision-model
+```
+
+Optuna hyperparam sweep (TPE; resumes via SQLite):
+
+```bash
+uv run python scripts/run/training/sweep_soft_negatives.py
+uv run python scripts/run/training/sweep_soft_negatives.py --n-trials 5
+# after sweep: retrain winner
+uv run python src/train.py --config results/hpo/soft_negatives/best_train.yaml
 ```
 
 ### `run/validation/`

@@ -1,0 +1,51 @@
+# Optuna HPO for soft-negative (masked InfoNCE) bi-encoder heads.
+# Base training knobs come from `base_config`; only listed search dims are tuned.
+
+base_config: configs/train.yaml
+
+study_name: soft-negatives-hpo
+n_trials: 20
+seed: 42
+direction: maximize  # best_val_acc
+
+# Trackio: one run per trial, grouped for dashboard comparison
+trackio:
+  enabled: true
+  project: decision-model
+  group: soft-negatives-hpo
+
+# Checkpoints + Optuna SQLite + best-params dump
+out_root: results/hpo/soft_negatives
+storage: results/hpo/soft_negatives/optuna.db
+
+# Fixed during this sweep (edit here if you want them searched later)
+fixed:
+  epochs: 20
+  val_fraction: 0.1
+  in_dim: 1024
+  out_dim: 512
+  device: mps
+
+# Search space (Optuna suggestions)
+search:
+  lr:
+    type: float
+    low: 1.0e-4
+    high: 3.0e-3
+    log: true
+  batch_size:
+    type: categorical
+    choices: [32, 64, 128]
+  dropout:
+    type: float
+    low: 0.0
+    high: 0.3
+  weight_decay:
+    type: float
+    low: 1.0e-4
+    high: 5.0e-2
+    log: true
+  init_scale:
+    type: float
+    low: 5.0
+    high: 20.0
