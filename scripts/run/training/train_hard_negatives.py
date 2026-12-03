@@ -1,11 +1,19 @@
-"""Mine hard negatives from the cached option bank and train BiEncoderHeads.
+"""Train BiEncoderHeads on a cache whose training rows already have hard negatives.
 
-For each training row, mines top-k highest-scoring wrong options from the full
-4,687-option bank (excluding the row's own candidate options) using the M2
-checkpoint, appends them to the row's candidate list, and trains with MaskedOptionLoss.
+Expects a JSON artifact from `mine_hard_negatives.py` (full per-row choice_option_ids).
+Does not run mining itself.
 
 Run:
-    uv run python scripts/run/training/train_hard_negatives.py
+    # 1) mine
+    uv run python scripts/run/training/mine_hard_negatives.py \\
+      --miner-ckpt results/hpo/soft_negatives/best_retrain/best.pt \\
+      --k-hard 3 \\
+      --out results/hpo/soft_negatives/hardneg_k3.json
+
+    # 2) train (Trackio group: hard-negatives)
+    uv run python scripts/run/training/train_hard_negatives.py \\
+      --mined results/hpo/soft_negatives/hardneg_k3.json \\
+      --out-dir results/heads_hardneg_k3
 """
 
 from __future__ import annotations
@@ -14,8 +22,10 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import torch
+import trackio
 from torch.utils.data import DataLoader, TensorDataset
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,104 +39,29 @@ from loss import MaskedOptionLoss  # noqa: E402
 from train_soft_negatives import default_device, evaluate, train_one_epoch  # noqa: E402
 
 
-@torch.no_grad()
-def mine_hard_negatives(
-    store: CachedEmbeddingStore,
-    train_idx: torch.Tensor,
-    miner_ckpt: str | Path,
-    k: int,
-    device: torch.device,
-    domains: list[str] | None = None,
-    hubness_k: int = 10,
-) -> dict[str, float]:
-    """Append top-k hard negative option IDs to each training row in store.
-
-    Two fixes over the naive version (which mined hub options everywhere):
-    - domains: if given (one group key per cache row, e.g. "domain|qtype"), a row's
-      candidates are restricted to options that appear in training rows with the same key.
-      Using the question type as well stops yes/no rows from receiving open-ended options.
-    - hubness_k > 0: CSLS-style hubness correction. Each option's score is penalised
-      by its mean similarity to its hubness_k nearest training states, so options that
-      score high against everything stop dominating the mined set.
-    """
-    if k <= 0:
-        return {"rows_mined": 0, "slots_added": 0, "rows_without_candidates": 0}
-
-    ckpt = torch.load(miner_ckpt, map_location="cpu", weights_only=False)
-    miner = BiEncoderHeads(ckpt.get("head_config", HeadConfig())).to(device)
-    miner.load_state_dict(ckpt["model_state_dict"])
-    miner.eval()
-
-    all_opts = store.options.to(device=device, dtype=torch.float32)
-    opts_z = miner.encode_actions(all_opts)  # [M, D]
-    num_opts = opts_z.shape[0]
-    train_list = train_idx.tolist()
-
-    # Per-domain candidate pools, built from training rows only (no val leakage).
-    domain_pool: dict[str, torch.Tensor] = {}
-    if domains is not None:
-        pools: dict[str, set[int]] = {}
-        for r in train_list:
-            pools.setdefault(domains[r], set()).update(store.choice_option_ids[r])
-        for d, ids in pools.items():
-            m = torch.zeros(num_opts, dtype=torch.bool, device=device)
-            m[torch.tensor(sorted(ids), dtype=torch.long, device=device)] = True
-            domain_pool[d] = m
-
-    # Hubness penalty r_a: mean top-k similarity of each option to the training states.
-    hub_penalty = torch.zeros(num_opts, device=device)
-    if hubness_k > 0:
-        all_states = store.states[train_list].to(device=device, dtype=torch.float32)
-        all_states_z = miner.encode_states(all_states)  # [T, D]
-        all_sims = all_states_z @ opts_z.T  # [T, M]
-        hub_penalty = all_sims.topk(min(hubness_k, all_sims.shape[0]), dim=0).values.mean(dim=0)
-        del all_sims
-
-    rows_mined = 0
-    slots_added = 0
-    rows_without = 0
-    for start in range(0, len(train_list), 256):
-        chunk_ids = train_list[start : start + 256]
-        states = store.states[chunk_ids].to(device=device, dtype=torch.float32)
-        states_z = miner.encode_states(states)  # [C, D]
-        sims = states_z @ opts_z.T  # [C, M]
-        # CSLS: 2*cos - r_a. The per-state term r_s is constant within a row, so it
-        # does not change the ranking and is dropped.
-        scores = 2.0 * sims - hub_penalty[None, :] if hubness_k > 0 else sims
-
-        for i, r in enumerate(chunk_ids):
-            # Only the row's domain pool is eligible; its own choices are excluded.
-            if domains is not None:
-                allowed = domain_pool[domains[r]]
-                scores[i, ~allowed] = float("-inf")
-            scores[i, store.choice_option_ids[r]] = float("-inf")
-
-        vals, idx = scores.topk(k, dim=-1)
-        vals = vals.cpu()
-        idx = idx.cpu()
-        for i, r in enumerate(chunk_ids):
-            keep = [int(o) for o, v in zip(idx[i].tolist(), vals[i].tolist()) if v != float("-inf")]
-            if not keep:
-                rows_without += 1
-                continue
-            store.choice_option_ids[r] = store.choice_option_ids[r] + keep
-            rows_mined += 1
-            slots_added += len(keep)
-
-    return {
-        "rows_mined": rows_mined,
-        "slots_added": slots_added,
-        "rows_without_candidates": rows_without,
-    }
+def apply_mined_choices(store: CachedEmbeddingStore, mined_path: Path) -> dict:
+    payload = json.loads(mined_path.read_text(encoding="utf-8"))
+    choice_ids = payload["choice_option_ids"]
+    if len(choice_ids) != store.num_rows:
+        raise ValueError(
+            f"mined choice_option_ids length {len(choice_ids)} != "
+            f"store rows {store.num_rows}"
+        )
+    store.choice_option_ids = [list(map(int, row)) for row in choice_ids]
+    return payload.get("meta") or {}
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train BiEncoderHeads with hard negatives.")
+    parser = argparse.ArgumentParser(
+        description="Train BiEncoderHeads using a pre-mined hard-negative artifact."
+    )
     parser.add_argument("--cache-dir", type=str, default="cache")
-    parser.add_argument("--miner-ckpt", type=str, default="results/heads_run2/best.pt")
-    parser.add_argument("--k-hard", type=int, default=3)
-    parser.add_argument("--hubness-k", type=int, default=10, help="CSLS neighbourhood size; 0 disables")
-    parser.add_argument("--no-same-domain", action="store_true", help="mine from the whole bank")
+    parser.add_argument(
+        "--mined",
+        type=str,
+        required=True,
+        help="JSON from mine_hard_negatives.py",
+    )
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--lr", type=float, default=3e-4)
@@ -134,37 +69,39 @@ def main() -> None:
     parser.add_argument("--dropout", type=float, default=0.2)
     parser.add_argument("--val-fraction", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out-dir", type=str, default="results/heads_run3_hardneg")
+    parser.add_argument("--out-dir", type=str, default="results/heads_hardneg")
     parser.add_argument("--device", type=str, default=default_device())
+    parser.add_argument("--trackio-project", type=str, default="decision-model")
+    parser.add_argument("--trackio-group", type=str, default="hard-negatives")
+    parser.add_argument(
+        "--run-name",
+        type=str,
+        default=None,
+        help="Trackio run name (default: out-dir basename)",
+    )
+    parser.add_argument(
+        "--no-trackio",
+        action="store_true",
+        help="Disable Trackio logging",
+    )
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    tracking = not args.no_trackio
+    run_name = args.run_name or out_dir.name
 
     store = CachedEmbeddingStore(cache_dir=args.cache_dir, dtype=torch.float32)
-    train_idx, val_idx = store.split_indices(val_fraction=args.val_fraction, seed=args.seed)
-
-    domains = None
-    if not args.no_same_domain:
-        with (Path(args.cache_dir) / "rows.jsonl").open("r", encoding="utf-8") as f:
-            domains = [f"{m['domain']}|{m['qtype']}" for m in map(json.loads, f)]
-
-    print(
-        f"Mining k={args.k_hard} hard negatives per training row using {args.miner_ckpt} "
-        f"(same_domain={domains is not None}, hubness_k={args.hubness_k})..."
+    meta = apply_mined_choices(store, Path(args.mined))
+    train_idx, val_idx = store.split_indices(
+        val_fraction=args.val_fraction, seed=args.seed
     )
-    stats = mine_hard_negatives(
-        store,
-        train_idx,
-        args.miner_ckpt,
-        k=args.k_hard,
-        device=device,
-        domains=domains,
-        hubness_k=args.hubness_k,
-    )
-    print(f"Mining stats: {stats}")
+
+    print(f"Loaded mined candidates from {args.mined}")
+    if meta:
+        print(f"  mine meta: {meta}")
 
     train_loader = DataLoader(
         TensorDataset(train_idx),
@@ -186,40 +123,92 @@ def main() -> None:
         model.parameters(), lr=args.lr, weight_decay=args.weight_decay
     )
 
+    config: dict[str, Any] = {
+        "cache_dir": args.cache_dir,
+        "mined": args.mined,
+        "batch_size": args.batch_size,
+        "epochs": args.epochs,
+        "lr": args.lr,
+        "weight_decay": args.weight_decay,
+        "dropout": args.dropout,
+        "val_fraction": args.val_fraction,
+        "seed": args.seed,
+        "out_dir": str(out_dir),
+        "device": str(device),
+        "mine_meta": meta,
+    }
+
     print(
         f"Training on {device} | train={len(train_idx)} val={len(val_idx)} | "
-        f"k_hard={args.k_hard} batch_size={args.batch_size} epochs={args.epochs}"
+        f"batch_size={args.batch_size} epochs={args.epochs}"
     )
 
+    if tracking:
+        trackio.init(
+            project=args.trackio_project,
+            name=run_name,
+            group=args.trackio_group,
+            config=config,
+        )
+
     best_val_acc = -1.0
-    for epoch in range(1, args.epochs + 1):
-        train_loss, train_acc = train_one_epoch(
-            model, train_loader, criterion, optimizer, device
-        )
-        val_loss, val_acc = evaluate(model, val_loader, criterion, device)
-        scale = float(model.scale.item())
-
-        print(
-            f"Epoch {epoch:02d}/{args.epochs:02d} | "
-            f"train_loss={train_loss:.4f} train_acc={train_acc:.3f} | "
-            f"val_loss={val_loss:.4f} val_acc={val_acc:.3f} | "
-            f"scale={scale:.2f}"
-        )
-
-        if val_acc > best_val_acc:
-            best_val_acc = val_acc
-            torch.save(
-                {
-                    "epoch": epoch,
-                    "model_state_dict": model.state_dict(),
-                    "val_loss": val_loss,
-                    "val_acc": val_acc,
-                    "head_config": head_cfg,
-                },
-                out_dir / "best.pt",
+    best_val_loss = float("inf")
+    best_epoch = 0
+    try:
+        for epoch in range(1, args.epochs + 1):
+            train_loss, train_acc = train_one_epoch(
+                model, train_loader, criterion, optimizer, device
             )
+            val_loss, val_acc = evaluate(model, val_loader, criterion, device)
+            scale = float(model.scale.item())
 
-    print(f"Done. Best val_acc={best_val_acc:.3f}. Saved to {out_dir}/")
+            print(
+                f"Epoch {epoch:02d}/{args.epochs:02d} | "
+                f"train_loss={train_loss:.4f} train_acc={train_acc:.3f} | "
+                f"val_loss={val_loss:.4f} val_acc={val_acc:.3f} | "
+                f"scale={scale:.2f}"
+            )
+            if tracking:
+                trackio.log(
+                    {
+                        "epoch": epoch,
+                        "train_loss": train_loss,
+                        "train_acc": train_acc,
+                        "val_loss": val_loss,
+                        "val_acc": val_acc,
+                        "scale": scale,
+                    }
+                )
+
+            if val_acc > best_val_acc:
+                best_val_acc = val_acc
+                best_val_loss = val_loss
+                best_epoch = epoch
+                torch.save(
+                    {
+                        "epoch": epoch,
+                        "model_state_dict": model.state_dict(),
+                        "val_loss": val_loss,
+                        "val_acc": val_acc,
+                        "head_config": head_cfg,
+                        "mined": str(args.mined),
+                        "mine_meta": meta,
+                    },
+                    out_dir / "best.pt",
+                )
+
+        print(f"Done. Best val_acc={best_val_acc:.3f}. Saved to {out_dir}/")
+        if tracking:
+            trackio.log(
+                {
+                    "best_epoch": best_epoch,
+                    "best_val_acc": best_val_acc,
+                    "best_val_loss": best_val_loss,
+                }
+            )
+    finally:
+        if tracking:
+            trackio.finish()
 
 
 if __name__ == "__main__":
