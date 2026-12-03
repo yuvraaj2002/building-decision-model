@@ -1,7 +1,7 @@
 """Train state and action projection heads on pre-cached embeddings.
 
 Run:
-    uv run scripts/train_heads.py
+    uv run python scripts/run/training/train_soft_negatives.py
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402

@@ -1,7 +1,7 @@
 """Test script: verify Pooler (mean & last_token) on right-padded and left-padded batches.
 
 Run:
-    uv run python scripts/test_pool.py
+    uv run python scripts/test/test_pool.py
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from pool import Pooler  # noqa: E402

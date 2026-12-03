@@ -1,7 +1,7 @@
 """Test script: verify MaskedOptionLoss on variable-option batches.
 
 Run:
-    uv run python scripts/test_loss.py
+    uv run python scripts/test/test_loss.py
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402

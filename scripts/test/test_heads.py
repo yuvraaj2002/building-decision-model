@@ -1,7 +1,7 @@
 """Test script: verify ProjectionHead and BiEncoderHeads shapes, norms, and scoring.
 
 Run:
-    uv run python scripts/test_heads.py
+    uv run python scripts/test/test_heads.py
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402

@@ -12,8 +12,8 @@ Writes under cache/:
 Eval rows in data/eval_bev.jsonl are never included.
 
 Usage:
-  uv run python scripts/cache.py --limit 20          # smoke
-  uv run python scripts/cache.py --n 5000            # Day 7 target
+  uv run python scripts/run/cache.py --limit 20          # smoke
+  uv run python scripts/run/cache.py --n 5000            # Day 7 target
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from config import EmbedConfig  # noqa: E402

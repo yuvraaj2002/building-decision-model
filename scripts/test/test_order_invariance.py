@@ -1,7 +1,7 @@
 """Verify option-order invariance of BiEncoderHeads on cache/eval_bev.pt.
 
 Run:
-    uv run scripts/test_order_invariance.py
+    uv run python scripts/test/test_order_invariance.py
 """
 
 from __future__ import annotations
@@ -13,9 +13,9 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "run" / "validation"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402
 from config import HeadConfig  # noqa: E402

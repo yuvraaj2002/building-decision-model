@@ -5,7 +5,7 @@ For each training row, mines top-k highest-scoring wrong options from the full
 checkpoint, appends them to the row's candidate list, and trains with MaskedOptionLoss.
 
 Run:
-    uv run scripts/train_hard_negatives.py
+    uv run python scripts/run/training/train_hard_negatives.py
 """
 
 from __future__ import annotations
@@ -18,15 +18,15 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "run" / "training"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402
 from cached_batch import CachedEmbeddingStore  # noqa: E402
 from config import HeadConfig  # noqa: E402
 from loss import MaskedOptionLoss  # noqa: E402
-from train_heads import default_device, evaluate, train_one_epoch  # noqa: E402
+from train_soft_negatives import default_device, evaluate, train_one_epoch  # noqa: E402
 
 
 @torch.no_grad()

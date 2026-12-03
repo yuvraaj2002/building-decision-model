@@ -1,7 +1,7 @@
 """Test script: embed a batch of 32 training examples and inspect the [B, N] raw cosine matrix + mask.
 
 Run:
-    uv run python scripts/test_option_scores.py
+    uv run python scripts/test/test_option_scores.py
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402

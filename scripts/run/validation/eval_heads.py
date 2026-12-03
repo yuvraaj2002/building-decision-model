@@ -1,7 +1,7 @@
 """Evaluate trained BiEncoderHeads checkpoint on cached eval_bev.pt.
 
 Run:
-    uv run scripts/eval_heads.py
+    uv run python scripts/run/validation/eval_heads.py
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
 from bi_encoder import BiEncoderHeads  # noqa: E402
