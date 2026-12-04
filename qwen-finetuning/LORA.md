@@ -95,31 +95,30 @@ qwen-finetuning/
 
 Convert support-intent choice rows into prompt→gold-label completions (lettered options in the prompt is fine). Keep the exam split out of `train.jsonl`.
 
-### 3) Smoke train (short run)
+### 3) Smoke train (short run) + Trackio
 
-From `qwen-finetuning/`:
+`mlx_lm.lora` does **not** speak Trackio directly (only `wandb` / `swanlab`). Use `run_lora.py`, which shims Trackio as wandb and logs to a **separate** project: `qwen-finetuning` (not `decision-model`).
+
+**How you know it’s a smoke test:** there is no mlx “smoke” mode. We mark it ourselves with:
+- `--smoke` → default **100 iters** (vs hundreds/thousands for a real run)
+- Trackio / adapter run name **`smoke-100`**
+- adapters under `adapters/smoke-100/`
 
 ```bash
-uv run mlx_lm.lora \
-  --model Qwen/Qwen3-0.6B \
-  --train \
-  --data ./data \
-  --fine-tune-type lora \
-  --mask-prompt \
-  --batch-size 2 \
-  --iters 100 \
-  --learning-rate 1e-5 \
-  --num-layers 8 \
-  --max-seq-length 512 \
-  --adapter-path ./adapters \
-  --save-every 50 \
-  --steps-per-report 10 \
-  --steps-per-eval 50
+cd qwen-finetuning
+uv run python run_lora.py --smoke
+
+# dashboard (separate from decision-model)
+uv run trackio show --project qwen-finetuning
 ```
 
-Adapters land in `./adapters/` by default (`--adapter-path` to change).
+Longer train later:
 
-Optional YAML: `uv run mlx_lm.lora --config ./lora_config.yaml` (CLI flags override YAML).
+```bash
+uv run python run_lora.py --iters 600 --run-name full-600
+```
+
+Raw `mlx_lm.lora …` still works, but won’t hit Trackio unless you use this wrapper.
 
 ### 4) Real train
 

@@ -9,4 +9,7 @@ Uses the parent repo workspace / shared `.venv` (`mlx-lm[train]` already added).
 ```bash
 uv run python prepare_mlx_data.py          # → data/{train,valid,test}.jsonl
 uv run python prepare_mlx_data.py --limit 500
+
+uv run python run_lora.py --smoke          # Trackio project: qwen-finetuning
+uv run trackio show --project qwen-finetuning
 ```
