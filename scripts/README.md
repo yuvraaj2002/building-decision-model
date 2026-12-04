@@ -76,6 +76,7 @@ uv run python experiments/hardneg_k/run.py --skip-existing
 | `validation/validate_heads.py` | Checkpoint → val loss + accuracy on cache holdout |
 | `validation/eval_heads.py` | Checkpoint → fixed 200-row domain exam (`cache/eval.pt`) |
 | `validation/eval_baselines.py` | Config-driven System One baseline compare on exam JSONL |
+| `validation/plot_scoreboard.py` | Plotly charts → `assets/eval/` for the README scoreboard |
 
 ```bash
 uv run python scripts/run/validation/validate_heads.py --config configs/train.yaml
@@ -85,6 +86,10 @@ uv run python scripts/run/validation/eval_heads.py --ckpt results/support_intent
 uv sync --extra baselines
 uv run python scripts/run/validation/eval_baselines.py
 uv run python scripts/run/validation/eval_baselines.py --only soft-neg,bev-decider-0.4B
+
+# README scoreboard charts → assets/eval/
+uv sync --extra charts
+uv run python scripts/run/validation/plot_scoreboard.py
 ```
 
 Baseline numbers + next optimizations: [`README.md`](../README.md)

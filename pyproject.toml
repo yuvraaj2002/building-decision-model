@@ -22,4 +22,8 @@ baselines = [
     "bev-decider>=0.2.1",
     "opendecider>=0.6.0",
 ]
+charts = [
+    "plotly>=6.0.0",
+    "kaleido>=1.0.0",
+]
 

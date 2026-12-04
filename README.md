@@ -34,6 +34,10 @@ Frozen Qwen3-0.6B embeddings + trainable bi-encoder heads on the **Support and i
 | Hardneg k=5 | 0.950 | 0.945 | −1.0pp · `results/experiments/hardneg_k/k5/best.pt` |
 | Hardneg k=7 | 0.950 | 0.955 | −1.0pp exam · best hardneg **val** (do not promote on val alone) |
 
+<p align="center">
+  <img src="assets/eval/exam_top1.png" alt="Exam top-1 scoreboard" width="100%">
+</p>
+
 ```bash
 uv run python scripts/run/validation/eval_heads.py --ckpt results/support_intent/best.pt
 uv run python scripts/run/validation/eval_heads.py --ckpt results/experiments/hardneg_k/k3/best.pt
@@ -44,6 +48,10 @@ uv run python scripts/run/validation/eval_heads.py --ckpt results/experiments/ha
 ### Hard-neg k ablation (isolated experiment)
 
 Separate from soft-neg training/HPO. Mines → trains → exam-evals each `k`, writes a scoreboard, and logs to Trackio (`group=hardneg-k-ablation`: per-k train curves + `k-ablation-summary`).
+
+<p align="center">
+  <img src="assets/eval/hardneg_k_ablation.png" alt="Hard-neg k ablation: exam vs val and delta vs soft-neg" width="100%">
+</p>
 
 ```bash
 uv run python experiments/hardneg_k/run.py                  # k ∈ {1,3,5,7}
@@ -62,9 +70,17 @@ Outputs: `results/experiments/hardneg_k/` (`k1/`…`k7/`, `scoreboard.md`, `resu
 
 Skip for now: soft-neg Optuna on the same cache; more hardneg k / Optuna on k=7 (exam already lost).
 
+<p align="center">
+  <img src="assets/eval/error_margins.png" alt="Soft-neg exam miss margins" width="100%">
+</p>
+
 ### External baselines (same exam)
 
 One config-driven script compares our heads to other System One / choice models on `data/eval_support_intent.jsonl`:
+
+<p align="center">
+  <img src="assets/eval/baselines_compare.png" alt="External baseline comparison on the same exam" width="100%">
+</p>
 
 ```bash
 uv sync --extra baselines
@@ -74,3 +90,10 @@ uv run python scripts/run/validation/eval_baselines.py --limit 20
 ```
 
 Models live in [`configs/eval_baselines.yaml`](configs/eval_baselines.yaml) (`enabled: true/false`). Default on: soft-neg, hardneg-k3/k7, frozen, bev-decider-0.4B, opendecider-nano. Off (heavy / needs server): CLM-8B HTTP, jackyk02 8B head. Writes `results/baselines/scoreboard.md` + Trackio group `exam-baselines`.
+
+Regenerate README charts (reads `results/`, writes `assets/eval/`):
+
+```bash
+uv sync --extra charts
+uv run python scripts/run/validation/plot_scoreboard.py
+```
