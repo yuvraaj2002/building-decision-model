@@ -1,9 +1,0 @@
-[project]
-name = "qwen-finetuning"
-version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
-requires-python = ">=3.12"
-dependencies = [
-    "mlx-lm[train]>=0.32.2",
-]
