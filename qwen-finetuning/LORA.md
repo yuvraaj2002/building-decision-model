@@ -42,6 +42,17 @@ First run will download/convert into the HF / MLX cache. On a 24 GB Mac this siz
 
 ### 2) Prepare data under `data/`
 
+Build the splits (completions format mlx-lm expects):
+
+```bash
+cd qwen-finetuning
+uv run python prepare_mlx_data.py
+# smoke-sized:
+uv run python prepare_mlx_data.py --limit 500
+```
+
+This writes `data/train.jsonl`, `data/valid.jsonl` (mlx-lm name; not `val.jsonl`), and `data/test.jsonl` from Support and intent routing — exam rows stay only in `test.jsonl`.
+
 `mlx_lm.lora --data <dir>` expects:
 
 | File | Required? | Role |
@@ -188,6 +199,17 @@ On 24 GB with **0.6B**, LoRA should be comfortable; start small on batch/layers 
 - [ ] Full train; adapters under `./adapters`
 - [ ] `--test` + a few `mlx_lm.generate` prompts
 - [ ] (Optional) map generative accuracy onto the 200-row support-intent exam for comparison with soft-neg **0.960**
+
+---
+
+## Resources (go deeper than the 2-line intuition)
+
+Canonical list lives in the global [`RESOURCES.md` § LoRA / QLoRA](../RESOURCES.md#lora--qlora). Watch order:
+
+1. ⭐ [What is LoRA — explained by the inventor](https://www.youtube.com/watch?v=DhRoTONcyZE) (Edward Hu) — frozen base, low-rank adapters, rank as a dial  
+2. ⭐ [LoRA & QLoRA](https://www.youtube.com/watch?v=CMyL8XUr-Ho) — visual ΔW ≈ BA, then quantized base  
+3. [Fine-tune DeepSeek R1 with LoRA](https://www.youtube.com/watch?v=qcNmOItRw4U) (DataCamp) — practical PEFT run (ideas transfer here)  
+4. [mlx-lm LoRA docs](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/LORA.md) — CLI / data format for this folder  
 
 ---
 

@@ -75,6 +75,18 @@ Watch these with a goal, not as background noise. Pause at each chapter and try 
 | ⭐ | [Hugging Face: Multiple choice task guide](https://huggingface.co/docs/transformers/tasks/multiple_choice) | Docs | The simplest baseline: encode (context, option) pairs, one score each, softmax over options. Build this first, before the fancy versions. |
 | | [Deep Sets](https://arxiv.org/abs/1703.06114) (Zaheer et al., 2017) | Paper | The theory of permutation invariance. Explains why the answer must not change when the options are shuffled. |
 
+### LoRA / QLoRA
+Frozen base weights keep general language knowledge; small trainable adapters (`BA`) add task-specific updates and stay detachable. QLoRA = same adapters on a quantized base for memory. Hands-on Mac path: [`qwen-finetuning/LORA.md`](qwen-finetuning/LORA.md).
+
+| | Resource | Type | Why it matters for the build |
+|---|---|---|---|
+| ⭐ | [What is LoRA — explained by the inventor](https://www.youtube.com/watch?v=DhRoTONcyZE) (Edward Hu) | Video | Best first watch: why low-rank updates work, rank as a dial, adapters vs full fine-tune. |
+| ⭐ | [LoRA & QLoRA](https://www.youtube.com/watch?v=CMyL8XUr-Ho) (Learn How to Make AI Models w/ ML, ep. 6) | Video | Visual ΔW ≈ BA, zero-init so the base is unchanged at step 0, then how QLoRA adds 4-bit weights. |
+| | [Fine-tune DeepSeek R1 with LoRA](https://www.youtube.com/watch?v=qcNmOItRw4U) (DataCamp, ~49 min) | Video | End-to-end PEFT/HF LoRA run (data → train → compare). Ideas transfer to mlx-lm on Mac. |
+| ⭐ | [PEFT: LoRA guide](https://huggingface.co/docs/peft/developer_guides/lora) | Docs | How to put LoRA on Qwen and train adapters (+ head) in the Transformers/PEFT stack. |
+| | [LoRA paper](https://arxiv.org/abs/2106.09685) (Hu et al., 2021) | Paper | What rank and alpha actually do, so I'm not tuning blind. |
+| | [mlx-lm LoRA docs](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/LORA.md) | Docs | Apple Silicon LoRA/QLoRA CLI used in `qwen-finetuning/`. |
+
 ---
 
 ## 4. Code to read (and run)
@@ -113,8 +125,7 @@ Watch these with a goal, not as background noise. Pause at each chapter and try 
 
 | | Resource | Type | What to take from it |
 |---|---|---|---|
-| ⭐ | [PEFT: LoRA guide](https://huggingface.co/docs/peft/developer_guides/lora) | Docs | How to put LoRA on the Qwen backbone and train only the adapters plus the head. |
-| | [LoRA paper](https://arxiv.org/abs/2106.09685) (Hu et al., 2021) | Paper | What rank and alpha actually do, so I'm not tuning blind. |
+| ⭐ | [PEFT / LoRA videos + docs](#lora--qlora) | Concepts | See **§3 LoRA / QLoRA** (inventor talk, visual LoRA/QLoRA, DataCamp practical, PEFT + paper + mlx-lm). |
 | ⭐ | [Sentence Transformers: Training overview](https://sbert.net/docs/sentence_transformer/training_overview.html) | Docs | The fastest way to train the bi-encoder version: datasets, trainer and evaluators. |
 | | [Sentence Transformers: Loss overview](https://sbert.net/docs/sentence_transformer/loss_overview.html) | Docs | `MultipleNegativesRankingLoss` is InfoNCE with in-batch negatives. Pick losses from here. |
 | | [Sentence Transformers: util (`mine_hard_negatives`)](https://sbert.net/docs/package_reference/util/index.html) | Docs | Ready-made hard-negative mining for building the mid-training data. |

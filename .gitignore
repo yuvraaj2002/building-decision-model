@@ -60,6 +60,11 @@ results/
 *.bin
 *.ckpt
 
+# mlx-lm LoRA runtime (regenerate with prepare_mlx_data.py)
+qwen-finetuning/data/
+qwen-finetuning/adapters/
+qwen-finetuning/fused_model/
+
 # Hugging Face / datasets local caches
 .cache/
 huggingface/
