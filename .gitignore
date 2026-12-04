@@ -51,6 +51,7 @@ dmypy.json
 Thumbs.db
 *.swp
 *~
+.cursor/
 
 # Project runtime artifacts (Decision Model roadmap)
 cache/
