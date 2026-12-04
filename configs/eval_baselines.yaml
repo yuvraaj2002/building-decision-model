@@ -1,0 +1,61 @@
+# Compare System One / choice models on the support_intent exam.
+# Enable only what you can run locally; heavy models stay off by default.
+
+exam_jsonl: data/eval_support_intent.jsonl
+eval_cache: cache/eval.pt          # used by our_heads / frozen (aligned with exam_jsonl)
+out_dir: results/baselines
+device: mps
+limit: null                        # e.g. 20 for a smoke run
+trackio:
+  enabled: true
+  project: decision-model
+  group: exam-baselines
+  name: exam-compare
+
+# Soft-neg champ for Δ columns
+ours_control:
+  label: soft-neg
+  exam_acc: 0.960
+
+models:
+  - id: soft-neg
+    type: our_heads
+    enabled: true
+    ckpt: results/support_intent/best.pt
+
+  - id: hardneg-k3
+    type: our_heads
+    enabled: true
+    ckpt: results/experiments/hardneg_k/k3/best.pt
+
+  - id: hardneg-k7
+    type: our_heads
+    enabled: true
+    ckpt: results/experiments/hardneg_k/k7/best.pt
+
+  - id: frozen
+    type: frozen
+    enabled: true
+
+  - id: bev-decider-0.4B
+    type: bev_decider
+    enabled: true
+    # pip: uv add --optional baselines bev-decider
+    precision: fp32
+
+  - id: opendecider-nano
+    type: opendecider
+    enabled: true
+    model: manjunathshiva/opendecider-nano
+    # pip: uv add --optional baselines opendecider
+
+  - id: clm-8b
+    type: clm_http
+    enabled: false
+    base_url: http://127.0.0.1:8700
+    note: Start CLM serve (Qwen3-8B embeddings + heads) first; heavy for 24GB Mac
+
+  - id: qwen3-8b-head
+    type: unavailable
+    enabled: false
+    note: jackyk02/qwen3_8b_head needs a Qwen3-8B embedding server — use Colab/T4, not this Mac script path

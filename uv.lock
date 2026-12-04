@@ -203,6 +203,21 @@ wheels = [
 ]
 
 [[package]]
+name = "bev-decider"
+version = "0.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "safetensors" },
+    { name = "torch" },
+    { name = "transformers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d2/42/94966632ea391ebe3b27d4c2aa64131188b5a3a709f720c063c69574b62e/bev_decider-0.2.1.tar.gz", hash = "sha256:71e628708db42fa9eb9570bd39b57623246cf5b572a972a455d9b45c59a28fbb", size = 41380, upload-time = "2026-09-28T20:19:57.229Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5a/6d/68fc02ee1f8851b8627f0aaf427bd1677bdd92c1fa1adfb253c04c5a60cb/bev_decider-0.2.1-py3-none-any.whl", hash = "sha256:d32ef4725453504869029e2a0734ff1346d074caa3d2d6e83ebb8bc70d84ab8a", size = 15502, upload-time = "2026-09-28T20:19:58.475Z" },
+]
+
+[[package]]
 name = "bleach"
 version = "6.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -689,12 +704,20 @@ dependencies = [
     { name = "transformers" },
 ]
 
+[package.optional-dependencies]
+baselines = [
+    { name = "bev-decider" },
+    { name = "opendecider" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "accelerate", specifier = ">=1.16.0" },
+    { name = "bev-decider", marker = "extra == 'baselines'", specifier = ">=0.2.1" },
     { name = "datasets", specifier = ">=5.2.0" },
     { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "jupyter", specifier = ">=1.1.1" },
+    { name = "opendecider", marker = "extra == 'baselines'", specifier = ">=0.6.0" },
     { name = "optuna", specifier = ">=5.1.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "rich", specifier = ">=15.0.0" },
@@ -702,6 +725,7 @@ requires-dist = [
     { name = "trackio", extras = ["apple-gpu"], specifier = ">=0.46.0" },
     { name = "transformers", specifier = ">=5.23.0" },
 ]
+provides-extras = ["baselines"]
 
 [[package]]
 name = "defusedxml"
@@ -1889,6 +1913,21 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/ee/16bde09927e7ffacd50b117cd7d1dc764d145f03249fc41fdf6dfba3301f/nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:968ce72baee2a01791c7d3254000eac81f24677b0b91c62d21b449a1f309c245", size = 153463, upload-time = "2026-07-16T09:41:23.242Z" },
     { url = "https://files.pythonhosted.org/packages/52/5f/74e2d29240de30a971d59ca20f4a3c4f2720cd49752809eeb4177d385c2c/nvidia_nvtx-13.2.86-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1c6ae1be92fba569dd271f7b9b3056f99f5642726dc6c53d1b93ae4110c398fb", size = 154292, upload-time = "2026-07-16T09:40:53.791Z" },
+]
+
+[[package]]
+name = "opendecider"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "safetensors" },
+    { name = "torch" },
+    { name = "transformers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c8/cc/0060ec15d0dfa10a901222b94d07a4ae578d94cbbf1bef074aec43486260/opendecider-0.9.0.tar.gz", hash = "sha256:b13d23ab8e7b9119d28b2b5e5cf3f21f9872a397c3b6ae6d2932b7b030a5321f", size = 153079, upload-time = "2026-10-17T04:52:40.7Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fc/1d/fe551487c3b453200b88ea0a6f442e70ccb1ff6a1d0a2cbe36dd111ba7f7/opendecider-0.9.0-py3-none-any.whl", hash = "sha256:918ec0fe7915ed5f42bc914ba7f1e77b193ef04564f13edc3cc6a42d43805b2e", size = 96054, upload-time = "2026-10-17T04:52:37.462Z" },
 ]
 
 [[package]]

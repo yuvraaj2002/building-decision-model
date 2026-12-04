@@ -17,3 +17,9 @@ dependencies = [
     "transformers>=5.23.0",
 ]
 
+[project.optional-dependencies]
+baselines = [
+    "bev-decider>=0.2.1",
+    "opendecider>=0.6.0",
+]
+
