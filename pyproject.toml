@@ -23,3 +23,8 @@ baselines = [
     "opendecider>=0.6.0",
 ]
 
+[tool.uv.workspace]
+members = [
+    "qwen-finetuning",
+]
+
