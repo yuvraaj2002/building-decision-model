@@ -1,15 +1,16 @@
-"""Optuna hyperparameter sweep for soft-negative bi-encoder head training.
+"""Optuna HPO for soft-negative bi-encoder head training.
 
+Tunes InfoNCE / in-batch (soft) negatives only — not hard-negative mining.
 Each trial trains via `Trainer` and logs one Trackio run under a shared group
-(Trackio's recommended Optuna pattern: https://huggingface.co/docs/trackio/sweeps).
+(Trackio's Optuna pattern: https://huggingface.co/docs/trackio/sweeps).
 
 Run:
-    uv run python scripts/run/training/sweep_soft_negatives.py
-    uv run python scripts/run/training/sweep_soft_negatives.py --n-trials 5
+    uv run python scripts/run/training/hpo_soft_negatives.py
+    uv run python scripts/run/training/hpo_soft_negatives.py --n-trials 5
     uv run trackio show --project decision-model
 
 Resume the same study (SQLite storage):
-    uv run python scripts/run/training/sweep_soft_negatives.py
+    uv run python scripts/run/training/hpo_soft_negatives.py
 """
 
 from __future__ import annotations
@@ -61,21 +62,21 @@ def build_trial_cfg(
     trial: optuna.Trial,
     *,
     base_cfg: dict[str, Any],
-    sweep_cfg: dict[str, Any],
+    hpo_cfg: dict[str, Any],
 ) -> dict[str, Any]:
     cfg = copy.deepcopy(base_cfg)
-    cfg.update(sweep_cfg.get("fixed") or {})
+    cfg.update(hpo_cfg.get("fixed") or {})
 
     suggested: dict[str, Any] = {}
-    for name, spec in (sweep_cfg.get("search") or {}).items():
+    for name, spec in (hpo_cfg.get("search") or {}).items():
         suggested[name] = _suggest(trial, name, spec)
     cfg.update(suggested)
 
-    out_root = ROOT / sweep_cfg["out_root"]
+    out_root = ROOT / hpo_cfg["out_root"]
     trial_dir = out_root / f"trial_{trial.number:03d}"
     cfg["out_dir"] = str(trial_dir.relative_to(ROOT))
 
-    tcfg = copy.deepcopy(sweep_cfg.get("trackio") or {})
+    tcfg = copy.deepcopy(hpo_cfg.get("trackio") or {})
     tcfg.setdefault("enabled", True)
     tcfg["name"] = f"trial-{trial.number:03d}"
     # Keep suggested hparams visible in Trackio config panel.
@@ -88,10 +89,10 @@ def build_trial_cfg(
 def make_objective(
     *,
     base_cfg: dict[str, Any],
-    sweep_cfg: dict[str, Any],
+    hpo_cfg: dict[str, Any],
 ):
     def objective(trial: optuna.Trial) -> float:
-        cfg = build_trial_cfg(trial, base_cfg=base_cfg, sweep_cfg=sweep_cfg)
+        cfg = build_trial_cfg(trial, base_cfg=base_cfg, hpo_cfg=hpo_cfg)
         suggested = cfg.pop("_suggested")
         trial_no = cfg.pop("_optuna_trial")
         print(
@@ -139,12 +140,12 @@ def dump_best(study: optuna.Study, out_root: Path, base_cfg: dict[str, Any]) -> 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Optuna sweep for soft-negative BiEncoderHeads training."
+        description="Optuna HPO for soft-negative BiEncoderHeads training."
     )
     parser.add_argument(
-        "--sweep-config",
+        "--hpo-config",
         type=Path,
-        default=ROOT / "configs" / "sweep_soft_negatives.yaml",
+        default=ROOT / "configs" / "hpo_soft_negatives.yaml",
     )
     parser.add_argument("--n-trials", type=int, default=None, help="Override n_trials")
     parser.add_argument(
@@ -155,23 +156,23 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    sweep_cfg = _load_yaml(args.sweep_config)
-    base_path = ROOT / sweep_cfg["base_config"]
+    hpo_cfg = _load_yaml(args.hpo_config)
+    base_path = ROOT / hpo_cfg["base_config"]
     base_cfg = _load_yaml(base_path)
 
-    n_trials = args.n_trials if args.n_trials is not None else int(sweep_cfg["n_trials"])
-    study_name = args.study_name or sweep_cfg["study_name"]
-    out_root = ROOT / sweep_cfg["out_root"]
+    n_trials = args.n_trials if args.n_trials is not None else int(hpo_cfg["n_trials"])
+    study_name = args.study_name or hpo_cfg["study_name"]
+    out_root = ROOT / hpo_cfg["out_root"]
     out_root.mkdir(parents=True, exist_ok=True)
 
-    storage_path = ROOT / sweep_cfg["storage"]
+    storage_path = ROOT / hpo_cfg["storage"]
     storage_path.parent.mkdir(parents=True, exist_ok=True)
     storage = f"sqlite:///{storage_path}"
 
-    sampler = optuna.samplers.TPESampler(seed=int(sweep_cfg.get("seed", 42)))
+    sampler = optuna.samplers.TPESampler(seed=int(hpo_cfg.get("seed", 42)))
     study = optuna.create_study(
         study_name=study_name,
-        direction=sweep_cfg.get("direction", "maximize"),
+        direction=hpo_cfg.get("direction", "maximize"),
         storage=storage,
         load_if_exists=True,
         sampler=sampler,
@@ -179,23 +180,23 @@ def main() -> None:
 
     print(
         f"Optuna study={study_name} | storage={storage_path} | "
-        f"n_trials={n_trials} | trackio group={sweep_cfg.get('trackio', {}).get('group')}"
+        f"n_trials={n_trials} | trackio group={hpo_cfg.get('trackio', {}).get('group')}"
     )
     study.optimize(
-        make_objective(base_cfg=base_cfg, sweep_cfg=sweep_cfg),
+        make_objective(base_cfg=base_cfg, hpo_cfg=hpo_cfg),
         n_trials=n_trials,
         n_jobs=1,
     )
 
     yaml_path = dump_best(study, out_root, base_cfg)
-    print("\n=== Sweep done ===")
+    print("\n=== HPO done ===")
     print(f"Best val_acc: {study.best_value:.4f}")
     print(f"Best params:  {study.best_params}")
     print(f"Wrote:        {out_root / 'best_params.json'}")
     print(f"Retrain cfg:  {yaml_path}")
     print(
         "Dashboard:    uv run trackio show --project "
-        f"{sweep_cfg.get('trackio', {}).get('project', 'decision-model')}"
+        f"{hpo_cfg.get('trackio', {}).get('project', 'decision-model')}"
     )
 
 

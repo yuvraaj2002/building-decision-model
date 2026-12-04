@@ -18,7 +18,7 @@ trackio:
 out_root: results/hpo/soft_negatives
 storage: results/hpo/soft_negatives/optuna.db
 
-# Fixed during this sweep (edit here if you want them searched later)
+# Fixed during this HPO run (edit here if you want them searched later)
 fixed:
   epochs: 20
   val_fraction: 0.1

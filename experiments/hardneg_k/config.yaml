@@ -1,0 +1,36 @@
+# Isolated hard-negative k ablation (mine → train → exam eval).
+# Soft-neg training / HPO stay elsewhere; this only varies k.
+
+miner_ckpt: results/support_intent/best.pt
+cache_dir: cache
+eval_cache: cache/eval.pt
+out_root: results/experiments/hardneg_k
+
+# Discrete ablation — not Optuna
+k_values: [1, 3, 5, 7]
+
+# Control row on the scoreboard (soft-neg champ)
+soft_neg_control:
+  label: soft-neg
+  exam_acc: 0.960
+  val_acc: 0.953
+  ckpt: results/support_intent/best.pt
+
+# Shared train knobs (only k changes across runs)
+train:
+  batch_size: 64
+  epochs: 20
+  lr: 3.0e-4
+  weight_decay: 1.0e-2
+  dropout: 0.2
+  val_fraction: 0.1
+  seed: 42
+  device: mps
+
+mine:
+  hubness_k: 10
+  # same domain|qtype pools (omit --no-same-domain)
+
+trackio:
+  project: decision-model
+  group: hardneg-k-ablation

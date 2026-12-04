@@ -42,7 +42,7 @@ results/    eval JSONs and plots
 |---|---|---|---|---|---|
 | 0 | Setup and first embedding | 1 | 2 | ~16 ms/sent fp32 @ batch 16 on MPS | ☑ |
 | 1 | Zero-shot baseline | 1 | 4 | top-1 **52.5%** labeled; p50 ~1.0s | ☑ |
-| 2 | Bi-encoder heads + InfoNCE | 2–3 | 8 | accuracy vs baseline | ☐ |
+| 2 | Bi-encoder heads + InfoNCE | 2–3 | 8 | support_intent exam **96.0%** (frozen 37%) | ☑ |
 | 3 | Hard negatives + order invariance | 3–4 | 6 | accuracy, shuffled accuracy | ☐ |
 | 4 | Scale up + LoRA on a T4 | 5 | 5 | accuracy / cost / time per setup | ☐ |
 | 5 | Ship it | 6 | 5 | p50 latency, calibration | ☐ |
@@ -51,7 +51,7 @@ Fill in as I go:
 
 | Metric | Baseline (M1) | Heads (M2) | + Hard negs (M3) | + LoRA (M4) |
 |---|---|---|---|---|
-| Top-1 accuracy | **52.5%** (labeled) | ___ | ___ | ___ |
+| Top-1 accuracy | **52.5%** (bev mixed) / **37.0%** (support_intent frozen) | **96.0%** support_intent soft-negs | **95.5%** hardneg k=3 (no gain) | ___ |
 | Shuffled-option accuracy | ___ | ___ | ___ | ___ |
 | Latency per decision (ms) | **p50 ~1035** (labeled, fp16, max_len 256) | ___ | ___ | ___ |
 
