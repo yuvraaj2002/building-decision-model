@@ -1,53 +1,97 @@
-<p align="center"><img src="assets/banner.svg" alt="Building Decision Model" width="100%"></p>
+<p align="center"><img src="assets/banner.png" alt="Building Decision Model" width="100%"></p>
 
 # Building Decision Model
 
-I'm learning System One decision models by building one. These are models that take a situation and a list of options and score every option in one forward pass, with no text generation. The plan is to fine-tune a small pretrained model (Qwen3 0.6B / 1.7B) into a working decider, and to write the code myself instead of just watching videos about it.
+I built a **System One decision model** from scratch: given a situation and a list of options, it scores every option in one forward pass — no text generation, no chain-of-thought.
 
-- [RESOURCES.md](RESOURCES.md): everything I'm learning from, with what to take from each
-- [ROADMAP.md](ROADMAP.md): the hands-on build plan, step by step
-- [scripts/README.md](scripts/README.md): cache / train / eval commands
+The stack is frozen **Qwen3-0.6B** embeddings + trainable **bi-encoder projection heads** (L2-normalized → cosine similarity), trained on the **Support & intent routing** domain. Code, caches, ablations, and the exam scoreboard all live in this repo.
 
-## Current focus: Support & intent routing
+- [RESOURCES.md](RESOURCES.md) — sources I learned from  
+- [ROADMAP.md](ROADMAP.md) — build plan and milestones  
+- [scripts/README.md](scripts/README.md) — cache / train / eval commands  
 
-Frozen Qwen3-0.6B embeddings + trainable bi-encoder heads on the **Support and intent routing** domain.
+---
 
-| Item | Value |
+## Headline result
+
+On a fixed **200-row held-out exam** (`data/eval_support_intent.jsonl`), never used for train or val:
+
+| Model | Exam top-1 | vs my soft-neg |
+| --- | ---: | ---: |
+| **My soft-neg heads** | **96.0%** (192/200) | — |
+| OpenDecider-nano | 85.0% (170/200) | **−11.0 pp** |
+| bev-decider-0.4B | 81.5% (163/200) | **−14.5 pp** |
+| Frozen Qwen3-0.6B (no heads) | 37.0% (74/200) | −59.0 pp |
+| Random chance | 24.7% | −71.3 pp |
+
+**Takeaway:** the trained bi-encoder beats strong open System One baselines on the same exam by double-digit points, and more than doubles the frozen-embedding baseline (37% → 96%).
+
+<p align="center">
+  <img src="assets/eval/baselines_compare.png" alt="External baseline comparison on the same exam" width="100%">
+</p>
+
+---
+
+## What I built
+
+| Piece | Detail |
 | --- | --- |
+| Task | Support & intent routing — pick the right option for a support state |
+| Encoder | Qwen3-0.6B, frozen · labeled prompts · mean pool · fp16 · max_len 256 |
+| Heads | Trainable bi-encoder projections → L2 norm → cosine |
 | Train cache | 14,599 rows · 310 unique options (`cache/`) |
-| Eval exam | 200 held-out choice rows (`cache/eval.pt`) — **report card** |
-| Val split | ~10% cache holdout (1459 rows) — used to pick `best.pt` |
-| Encoder | labeled prompts · mean pool · fp16 · max_len 256 |
-| Soft-neg champ | `results/support_intent/best.pt` (epoch 16) |
+| Val | ~10% cache holdout (1,459 rows) — picks `best.pt` |
+| Exam | 200 held-out choice rows (`cache/eval.pt`) — the report card |
+| Champ ckpt | `results/support_intent/best.pt` (soft-neg, epoch 16) |
 
-**Exam vs val:** val guides checkpoint selection during training; exam is the fixed held-out set never used for train/val. Trust exam when they disagree.
+**Exam vs val:** val guides checkpoint selection; exam is fixed and never used for train/val. When they disagree, trust exam.
 
-### Scoreboard
+---
+
+## How I compared
+
+Same exam file, same metric (top-1 accuracy), config-driven script:
+
+```bash
+uv sync --extra baselines
+uv run python scripts/run/validation/eval_baselines.py
+```
+
+Models are listed in [`configs/eval_baselines.yaml`](configs/eval_baselines.yaml). Default comparison set:
+
+- **Mine:** soft-neg champ, hardneg-k3, hardneg-k7, frozen encoder  
+- **External:** bev-decider-0.4B, OpenDecider-nano  
+
+Outputs: `results/baselines/scoreboard.md` + Trackio group `exam-baselines`.
+
+```bash
+uv run python scripts/run/validation/eval_heads.py --ckpt results/support_intent/best.pt
+uv run python scripts/run/validation/eval_baselines.py --only soft-neg,bev-decider-0.4B,opendecider-nano
+```
+
+---
+
+## Internal scoreboard (my runs)
 
 | Run | Exam top-1 | Val acc | Notes |
-| --- | --- | --- | --- |
+| --- | ---: | ---: | --- |
 | Random chance | 0.247 | — | exam chance only |
 | Frozen baseline | 0.370 | 0.383 | no heads |
-| Soft negs | **0.960** | 0.953 | **current champ** · `results/support_intent/best.pt` |
-| Hardneg k=1 | 0.950 | 0.947 | −1.0pp vs soft · `results/experiments/hardneg_k/k1/best.pt` |
-| Hardneg k=3 | 0.955 | 0.937 | −0.5pp · best hardneg **exam** · also `results/support_intent_hardneg_k3/best.pt` |
-| Hardneg k=5 | 0.950 | 0.945 | −1.0pp · `results/experiments/hardneg_k/k5/best.pt` |
-| Hardneg k=7 | 0.950 | 0.955 | −1.0pp exam · best hardneg **val** (do not promote on val alone) |
+| **Soft negs** | **0.960** | 0.953 | **champ** · `results/support_intent/best.pt` |
+| Hardneg k=1 | 0.950 | 0.947 | −1.0 pp vs soft |
+| Hardneg k=3 | 0.955 | 0.937 | best hardneg **exam** |
+| Hardneg k=5 | 0.950 | 0.945 | −1.0 pp |
+| Hardneg k=7 | 0.950 | 0.955 | best hardneg **val** (did not transfer to exam) |
 
 <p align="center">
   <img src="assets/eval/exam_top1.png" alt="Exam top-1 scoreboard" width="100%">
 </p>
 
-```bash
-uv run python scripts/run/validation/eval_heads.py --ckpt results/support_intent/best.pt
-uv run python scripts/run/validation/eval_heads.py --ckpt results/experiments/hardneg_k/k3/best.pt
-```
+**Ablation takeaway:** no hardneg `k ∈ {1,3,5,7}` beat soft-neg on exam. Soft-neg stays the default. Prefer k=3 among hardnegs on exam; k=7’s strong val did not transfer.
 
-**Takeaway:** no hardneg `k ∈ {1,3,5,7}` beat soft-neg on exam. Soft-neg stays default. Among hardnegs, prefer k=3 on exam; k=7’s strong val did not transfer.
+### Hard-neg k ablation
 
-### Hard-neg k ablation (isolated experiment)
-
-Separate from soft-neg training/HPO. Mines → trains → exam-evals each `k`, writes a scoreboard, and logs to Trackio (`group=hardneg-k-ablation`: per-k train curves + `k-ablation-summary`).
+Isolated experiment: mine → train → exam-eval each `k`, write a scoreboard, log to Trackio (`group=hardneg-k-ablation`).
 
 <p align="center">
   <img src="assets/eval/hardneg_k_ablation.png" alt="Hard-neg k ablation: exam vs val and delta vs soft-neg" width="100%">
@@ -55,41 +99,33 @@ Separate from soft-neg training/HPO. Mines → trains → exam-evals each `k`, w
 
 ```bash
 uv run python experiments/hardneg_k/run.py                  # k ∈ {1,3,5,7}
-uv run python experiments/hardneg_k/run.py --k 1 --k 7
 uv run python experiments/hardneg_k/run.py --skip-existing
 uv run trackio show --project decision-model
 ```
 
-Outputs: `results/experiments/hardneg_k/` (`k1/`…`k7/`, `scoreboard.md`, `results.jsonl`). Ablation above already run.
+Outputs under `results/experiments/hardneg_k/`.
 
-### What to optimize next
+---
 
-1. **Error analysis** — dump the ~8 soft-neg exam misses and bucket them (near-duplicates, label noise, long state, phrasing).
-2. **Shuffle / order-invariance** — max Δ across 5 permutations should be ~0.
-3. Later: calibration, cross-domain stress, LoRA only if frozen embeddings are the bottleneck.
+## Error margins (soft-neg exam misses)
 
-Skip for now: soft-neg Optuna on the same cache; more hardneg k / Optuna on k=7 (exam already lost).
+~8 misses on the 200-row exam. Margin plot:
 
 <p align="center">
   <img src="assets/eval/error_margins.png" alt="Soft-neg exam miss margins" width="100%">
 </p>
 
-### External baselines (same exam)
+### What to optimize next
 
-One config-driven script compares our heads to other System One / choice models on `data/eval_support_intent.jsonl`:
+1. **Error analysis** — bucket the soft-neg misses (near-duplicates, label noise, long state, phrasing).  
+2. **Shuffle / order-invariance** — max Δ across 5 permutations should be ~0.  
+3. Later: calibration, cross-domain stress, LoRA only if frozen embeddings are the bottleneck.
 
-<p align="center">
-  <img src="assets/eval/baselines_compare.png" alt="External baseline comparison on the same exam" width="100%">
-</p>
+Skip for now: soft-neg Optuna on the same cache; more hardneg k / Optuna on k=7 (exam already lost).
 
-```bash
-uv sync --extra baselines
-uv run python scripts/run/validation/eval_baselines.py
-uv run python scripts/run/validation/eval_baselines.py --only soft-neg,bev-decider-0.4B,opendecider-nano
-uv run python scripts/run/validation/eval_baselines.py --limit 20
-```
+---
 
-Models live in [`configs/eval_baselines.yaml`](configs/eval_baselines.yaml) (`enabled: true/false`). Default on: soft-neg, hardneg-k3/k7, frozen, bev-decider-0.4B, opendecider-nano. Off (heavy / needs server): CLM-8B HTTP, jackyk02 8B head. Writes `results/baselines/scoreboard.md` + Trackio group `exam-baselines`.
+## Charts
 
 Regenerate README charts (reads `results/`, writes `assets/eval/`):
 
